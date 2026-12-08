@@ -1,19 +1,23 @@
-import type { Config } from 'tailwind';
+import type { Config } from "tailwindcss";
 
 const config: Config = {
   content: [
-    './src/pages/**/*.{js,ts,jsx,tsx}',
-    './src/components/**/*.{js,ts,jsx,tsx}',
-    './src/app/**/*.{js,ts,jsx,tsx}',
+    "./src/**/*.{js,ts,jsx,tsx,mdx}",
   ],
   theme: {
     extend: {
       colors: {
-        esmeralda: '#10B981',
-        laranja: '#F97316',
+        brand: {
+          green: "#059669",
+          "green-dark": "#047857",
+          "green-light": "#D1FAE5",
+          orange: "#EA580C",
+          "orange-dark": "#C2410C",
+          bg: "#FAFAF7",
+        },
       },
       fontFamily: {
-        sans: ['Inter', 'sans-serif'],
+        sans: ["Inter", "system-ui", "sans-serif"],
       },
     },
   },
