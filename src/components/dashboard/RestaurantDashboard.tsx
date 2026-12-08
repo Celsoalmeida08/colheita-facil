@@ -25,7 +25,7 @@ const MOCK_DEALS = [
     current: 460,
     hub: "Hub Centro-SP",
     expires: new Date(Date.now() + 4 * 3600000 + 23 * 60000),
-    emoji: "🥔",
+    emoji: "ð¥",
   },
   {
     id: "2",
@@ -41,7 +41,7 @@ const MOCK_DEALS = [
     current: 174,
     hub: "Hub Leste-SP",
     expires: new Date(Date.now() + 7 * 3600000 + 45 * 60000),
-    emoji: "🍅",
+    emoji: "ð",
   },
   {
     id: "3",
@@ -57,21 +57,21 @@ const MOCK_DEALS = [
     current: 112,
     hub: "Hub Norte-SP",
     expires: new Date(Date.now() + 10 * 3600000),
-    emoji: "🧅",
+    emoji: "ð§",
   },
 ];
 
 const MOCK_FLASH = [
   {
     id: "f1",
-    name: "Brócolis Ninja Especial",
-    unit: "maço",
+    name: "BrÃ³colis Ninja Especial",
+    unit: "maÃ§o",
     price: 1.80,
     original: 3.10,
     discount: 42,
     stock: 85,
     expires: new Date(Date.now() + 2 * 3600000 + 15 * 60000),
-    emoji: "🥦",
+    emoji: "ð¥¦",
   },
   {
     id: "f2",
@@ -82,18 +82,18 @@ const MOCK_FLASH = [
     discount: 37,
     stock: 120,
     expires: new Date(Date.now() + 3600000 + 30 * 60000),
-    emoji: "🥬",
+    emoji: "ð¥¬",
   },
   {
     id: "f3",
-    name: "Pimentão Mix Colorido",
+    name: "PimentÃ£o Mix Colorido",
     unit: "kg",
     price: 4.50,
     original: 7.20,
     discount: 38,
     stock: 60,
     expires: new Date(Date.now() + 4 * 3600000),
-    emoji: "🫑",
+    emoji: "ð«",
   },
 ];
 
@@ -119,6 +119,7 @@ export default function RestaurantDashboard({ profile }: Props) {
   const [cart, setCart] = useState<{ id: string; name: string; qty: number; price: number; emoji: string }[]>([]);
   const [cartOpen, setCartOpen] = useState(false);
   const [toast, setToast] = useState("");
+  const [submitting, setSubmitting] = useState(false);
 
   useEffect(() => {
     const t = setInterval(() => setTick((n) => n + 1), 1000);
@@ -150,6 +151,32 @@ export default function RestaurantDashboard({ profile }: Props) {
   const cartTotal = cart.reduce((sum, c) => sum + c.qty * c.price, 0);
   const cartCount = cart.reduce((sum, c) => sum + c.qty, 0);
 
+  const handleCheckout = async () => {
+    if (cart.length === 0) return;
+    setSubmitting(true);
+    const supabase = createClient();
+    const { data: { user } } = await supabase.auth.getUser();
+    if (!user) {
+      showToast("Faca login novamente para finalizar");
+      setSubmitting(false);
+      return;
+    }
+    const { error } = await supabase.from("demo_orders").insert({
+      buyer_id: user.id,
+      items: cart.map((c) => ({ id: c.id, name: c.name, emoji: c.emoji, qty: c.qty, price: c.price })),
+      total_price: cartTotal,
+      total_items: cartCount,
+    });
+    setSubmitting(false);
+    if (error) {
+      showToast("Erro ao finalizar pedido: " + error.message);
+      return;
+    }
+    setCart([]);
+    setCartOpen(false);
+    showToast("Pedido confirmado! Em breve voce recebera detalhes no WhatsApp");
+  };
+
   const handleLogout = async () => {
     const supabase = createClient();
     await supabase.auth.signOut();
@@ -164,7 +191,7 @@ export default function RestaurantDashboard({ profile }: Props) {
   };
   const statusLabels: Record<string, string> = {
     delivered: "Entregue",
-    preparation: "Em separação",
+    preparation: "Em separaÃ§Ã£o",
     waiting: "Aguardando meta",
   };
 
@@ -174,8 +201,8 @@ export default function RestaurantDashboard({ profile }: Props) {
       <header className="bg-white border-b border-gray-100 sticky top-0 z-40">
         <div className="max-w-5xl mx-auto px-4 h-16 flex items-center justify-between">
           <div className="flex items-center gap-2">
-            <span className="text-xl">🌿</span>
-            <span className="font-bold text-brand-green">ColheitaFácil</span>
+            <span className="text-xl">ð¿</span>
+            <span className="font-bold text-brand-green">ColheitaFÃ¡cil</span>
           </div>
           <div className="flex items-center gap-2">
             <button className="flex items-center gap-1 text-sm text-gray-600 bg-gray-50 px-3 py-2 rounded-lg hover:bg-gray-100">
@@ -206,7 +233,7 @@ export default function RestaurantDashboard({ profile }: Props) {
 
       {/* Savings banner */}
       <div className="bg-gradient-to-r from-brand-green to-brand-green-dark text-white py-3 px-4 text-center text-sm">
-        <span className="font-semibold">Economia acumulada este mês: </span>
+        <span className="font-semibold">Economia acumulada este mÃªs: </span>
         <span className="bg-white/20 px-2 py-0.5 rounded-full font-bold">R$ 1.247,00</span>
       </div>
 
@@ -215,10 +242,10 @@ export default function RestaurantDashboard({ profile }: Props) {
         <div className="max-w-5xl mx-auto px-4">
           <div className="flex">
             {[
-              { id: "collective", label: "Compras Coletivas", icon: "🤝" },
-              { id: "flash", label: "Salva-Safra", icon: "⚡", badge: "7" },
-              { id: "orders", label: "Meus Pedidos", icon: "📦" },
-              { id: "reorder", label: "Recompra Rápida", icon: "🔄" },
+              { id: "collective", label: "Compras Coletivas", icon: "ð¤" },
+              { id: "flash", label: "Salva-Safra", icon: "â¡", badge: "7" },
+              { id: "orders", label: "Meus Pedidos", icon: "ð¦" },
+              { id: "reorder", label: "Recompra RÃ¡pida", icon: "ð" },
             ].map((t) => (
               <button
                 key={t.id}
@@ -248,7 +275,7 @@ export default function RestaurantDashboard({ profile }: Props) {
           <div>
             <div className="flex items-center justify-between mb-5">
               <h2 className="font-bold text-gray-800 text-lg">Grupos abertos hoje</h2>
-              <span className="text-sm text-gray-400">Fecham às 18h00</span>
+              <span className="text-sm text-gray-400">Fecham Ã s 18h00</span>
             </div>
             <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
               {MOCK_DEALS.map((deal) => (
@@ -272,7 +299,7 @@ export default function RestaurantDashboard({ profile }: Props) {
                           className="w-6 h-6 rounded-full bg-brand-green-light border-2 border-white flex items-center justify-center text-xs"
                           style={{ marginLeft: i > 0 ? "-4px" : "0" }}
                         >
-                          {["🍽️", "🥘", "🍲", "🫕", "🥗", "🍱", "🥙", "🌮"][i]}
+                          {["ð½ï¸", "ð¥", "ð²", "ð«", "ð¥", "ð±", "ð¥", "ð®"][i]}
                         </div>
                       ))}
                       {deal.participants > 8 && (
@@ -284,7 +311,7 @@ export default function RestaurantDashboard({ profile }: Props) {
                     {/* Progress */}
                     <div className="mb-3">
                       <div className="flex justify-between text-xs text-gray-400 mb-1">
-                        <span>{deal.current}kg / {deal.min}kg mínimo</span>
+                        <span>{deal.current}kg / {deal.min}kg mÃ­nimo</span>
                         <span className="font-semibold text-brand-green">{deal.progress}%</span>
                       </div>
                       <div className="h-2 bg-gray-100 rounded-full overflow-hidden">
@@ -298,7 +325,7 @@ export default function RestaurantDashboard({ profile }: Props) {
                       </div>
                     </div>
 
-                    {/* Preço */}
+                    {/* PreÃ§o */}
                     <div className="flex items-baseline gap-2 mb-3">
                       <span className="text-2xl font-bold text-brand-green">R$ {deal.price.toFixed(2)}</span>
                       <span className="text-sm text-gray-400 line-through">R$ {deal.original.toFixed(2)}</span>
@@ -307,10 +334,10 @@ export default function RestaurantDashboard({ profile }: Props) {
 
                     {/* Info pills */}
                     <div className="flex gap-2 flex-wrap mb-4">
-                      <span className="bg-gray-50 text-gray-500 text-xs px-2 py-1 rounded-full">📍 {deal.hub}</span>
-                      <span className="bg-gray-50 text-gray-500 text-xs px-2 py-1 rounded-full">📦 Mín 10kg</span>
+                      <span className="bg-gray-50 text-gray-500 text-xs px-2 py-1 rounded-full">ð {deal.hub}</span>
+                      <span className="bg-gray-50 text-gray-500 text-xs px-2 py-1 rounded-full">ð¦ MÃ­n 10kg</span>
                       <span className={`text-xs px-2 py-1 rounded-full font-mono font-bold ${deal.progress >= 80 ? "bg-green-100 text-brand-green" : "bg-orange-50 text-brand-orange"}`}>
-                        ⏱ {formatTimer(deal.expires)}
+                        â± {formatTimer(deal.expires)}
                       </span>
                     </div>
 
@@ -332,10 +359,10 @@ export default function RestaurantDashboard({ profile }: Props) {
           <div>
             <div className="bg-gradient-to-r from-brand-orange to-orange-500 text-white rounded-2xl p-5 mb-5">
               <div className="flex items-center gap-3">
-                <span className="text-3xl">⚡</span>
+                <span className="text-3xl">â¡</span>
                 <div>
                   <h2 className="font-bold text-xl">Salva-Safra</h2>
-                  <p className="text-orange-100 text-sm">Excedente de safra com preços mínimos — estoque limitado!</p>
+                  <p className="text-orange-100 text-sm">Excedente de safra com preÃ§os mÃ­nimos â estoque limitado!</p>
                 </div>
               </div>
             </div>
@@ -355,8 +382,8 @@ export default function RestaurantDashboard({ profile }: Props) {
                     <span className="text-xs text-gray-400">/{item.unit}</span>
                   </div>
                   <div className="flex justify-between text-xs text-gray-400 mb-2">
-                    <span>⏱ {formatTimer(item.expires)}</span>
-                    <span>📦 {item.stock} disponíveis</span>
+                    <span>â± {formatTimer(item.expires)}</span>
+                    <span>ð¦ {item.stock} disponÃ­veis</span>
                   </div>
                   <div className="h-1.5 bg-gray-100 rounded-full mb-4">
                     <div className="h-full bg-brand-orange rounded-full" style={{ width: `${(item.stock / 150) * 100}%` }} />
@@ -382,7 +409,7 @@ export default function RestaurantDashboard({ profile }: Props) {
                 <div key={order.id} className="bg-white rounded-2xl border border-gray-100 p-5 flex items-center justify-between">
                   <div>
                     <div className="font-semibold text-gray-800">{order.product}</div>
-                    <div className="text-sm text-gray-400">{order.qty} · {order.date}</div>
+                    <div className="text-sm text-gray-400">{order.qty} Â· {order.date}</div>
                   </div>
                   <div className="text-right">
                     <div className="font-bold text-gray-800">{order.total}</div>
@@ -396,23 +423,23 @@ export default function RestaurantDashboard({ profile }: Props) {
           </div>
         )}
 
-        {/* Recompra Rápida */}
+        {/* Recompra RÃ¡pida */}
         {tab === "reorder" && (
           <div>
-            <h2 className="font-bold text-gray-800 text-lg mb-5">Recompra Rápida</h2>
-            <p className="text-gray-400 text-sm mb-5">Baseado no seu histórico de compras</p>
+            <h2 className="font-bold text-gray-800 text-lg mb-5">Recompra RÃ¡pida</h2>
+            <p className="text-gray-400 text-sm mb-5">Baseado no seu histÃ³rico de compras</p>
             <div className="grid gap-4 md:grid-cols-2">
               {[
-                { emoji: "🥔", name: "Batata Asterix", qty: "50kg", price: "R$ 94,50", freq: "Comprado 3x" },
-                { emoji: "🍅", name: "Tomate Italiano", qty: "30kg", price: "R$ 102,00", freq: "Comprado 2x" },
-                { emoji: "🧅", name: "Cebola Pera", qty: "40kg", price: "R$ 84,00", freq: "Comprado 2x" },
+                { emoji: "ð¥", name: "Batata Asterix", qty: "50kg", price: "R$ 94,50", freq: "Comprado 3x" },
+                { emoji: "ð", name: "Tomate Italiano", qty: "30kg", price: "R$ 102,00", freq: "Comprado 2x" },
+                { emoji: "ð§", name: "Cebola Pera", qty: "40kg", price: "R$ 84,00", freq: "Comprado 2x" },
               ].map((item) => (
                 <div key={item.name} className="bg-white rounded-2xl border border-gray-100 p-5 flex items-center justify-between">
                   <div className="flex items-center gap-3">
                     <span className="text-2xl">{item.emoji}</span>
                     <div>
                       <div className="font-semibold text-gray-800">{item.name}</div>
-                      <div className="text-sm text-gray-400">{item.qty} · {item.freq}</div>
+                      <div className="text-sm text-gray-400">{item.qty} Â· {item.freq}</div>
                     </div>
                   </div>
                   <div className="text-right">
@@ -475,8 +502,19 @@ export default function RestaurantDashboard({ profile }: Props) {
                   <span className="text-gray-600">Total ({cartCount}kg)</span>
                   <span className="font-bold text-xl text-brand-green">R$ {cartTotal.toFixed(2)}</span>
                 </div>
-                <button className="w-full bg-brand-green text-white py-3 rounded-xl font-bold hover:bg-brand-green-dark transition-colors">
-                  Confirmar pedido
+                <button
+                  onClick={handleCheckout}
+                  disabled={submitting}
+                  className="w-full bg-brand-green text-white py-3 rounded-xl font-bold hover:bg-brand-green-dark transition-colors disabled:opacity-50 flex items-center justify-center gap-2"
+                >
+                  {submitting ? (
+                    <>
+                      <div className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
+                      Enviando...
+                    </>
+                  ) : (
+                    "Confirmar pedido"
+                  )}
                 </button>
               </div>
             )}
