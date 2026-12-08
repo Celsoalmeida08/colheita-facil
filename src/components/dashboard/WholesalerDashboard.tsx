@@ -1,18 +1,37 @@
 "use client";
 
-import { useState } from "react";
-import { LogOut, TrendingDown, Zap, Package, PlusCircle } from "lucide-react";
+import { useState, useEffect } from "react";
+import { LogOut, Zap, Package } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { useRouter } from "next/navigation";
 import type { Profile } from "@/types";
 
-interface Props {
-  profile: Profile;
-}
+interface Props { profile: Profile }
+
+type Deal = { id: string; product_name: string; quantity: number; unit: string; unit_price: number; deal_type: string; duration_hours: number; status: string; created_at: string };
 
 export default function WholesalerDashboard({ profile }: Props) {
   const router = useRouter();
   const [tab, setTab] = useState("active");
+  const [deals, setDeals] = useState<Deal[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [toast, setToast] = useState("");
+  const [submitting, setSubmitting] = useState(false);
+  const [form, setForm] = useState({ product_name: "", quantity: "", unit_price: "", duration_hours: "24" });
+
+  useEffect(() => { void loadDeals(); }, []);
+
+  const loadDeals = async () => {
+    setLoading(true);
+    const supabase = createClient();
+    const { data: { user } } = await supabase.auth.getUser();
+    if (!user) { setLoading(false); return; }
+    const { data } = await supabase.from("published_deals").select("*").eq("creator_id", user.id).order("created_at", { ascending: false });
+    setDeals(data || []);
+    setLoading(false);
+  };
+
+  const showToast = (m: string) => { setToast(m); setTimeout(() => setToast(""), 3500); };
 
   const handleLogout = async () => {
     const supabase = createClient();
@@ -21,57 +40,59 @@ export default function WholesalerDashboard({ profile }: Props) {
     router.refresh();
   };
 
+  const handlePublish = async () => {
+    if (!form.product_name || !form.quantity || !form.unit_price) { showToast("Preencha todos os campos"); return; }
+    setSubmitting(true);
+    const supabase = createClient();
+    const { data: { user } } = await supabase.auth.getUser();
+    if (!user) { setSubmitting(false); return; }
+    const { error } = await supabase.from("published_deals").insert({
+      creator_id: user.id,
+      creator_role: "wholesaler",
+      product_name: form.product_name,
+      quantity: Number(form.quantity),
+      unit: "kg",
+      unit_price: Number(form.unit_price),
+      deal_type: "flash_harvest",
+      pickup_hub: "Hub Centro-SP",
+      duration_hours: Number(form.duration_hours),
+    });
+    setSubmitting(false);
+    if (error) { showToast("Erro: " + error.message); return; }
+    setForm({ product_name: "", quantity: "", unit_price: "", duration_hours: "24" });
+    showToast("Salva-Safra publicado!");
+    setTab("active");
+    void loadDeals();
+  };
+
   return (
     <div className="min-h-screen bg-brand-bg">
       <header className="bg-white border-b border-gray-100 sticky top-0 z-40">
         <div className="max-w-5xl mx-auto px-4 h-16 flex items-center justify-between">
           <div className="flex items-center gap-3">
             <span className="text-xl">🌿</span>
-            <span className="font-bold text-brand-green">ColheitaFácil</span>
+            <span className="font-bold text-brand-green">ColheitaFacil</span>
             <span className="text-xs bg-orange-100 text-brand-orange px-2 py-0.5 rounded-full font-medium">Atacadista</span>
           </div>
           <div className="flex items-center gap-3">
-            <span className="text-sm text-gray-600 font-medium">{profile.business_name}</span>
-            <button onClick={handleLogout} className="text-gray-400 hover:text-gray-600">
-              <LogOut size={18} />
-            </button>
+            <span className="text-sm text-gray-600 font-medium hidden sm:inline">{profile.business_name}</span>
+            <button onClick={handleLogout} className="text-gray-400 hover:text-gray-600"><LogOut size={18} /></button>
           </div>
         </div>
       </header>
 
-      {/* Stats */}
       <div className="bg-gradient-to-r from-brand-orange to-orange-500 text-white py-6 px-4">
         <div className="max-w-5xl mx-auto grid grid-cols-3 gap-4 text-center">
-          <div>
-            <div className="text-2xl font-bold">R$ 18.750</div>
-            <div className="text-orange-100 text-xs">Vendido este mês</div>
-          </div>
-          <div>
-            <div className="text-2xl font-bold">5</div>
-            <div className="text-orange-100 text-xs">Ofertas ativas</div>
-          </div>
-          <div>
-            <div className="text-2xl font-bold">-32%</div>
-            <div className="text-orange-100 text-xs">Estoque encalhado</div>
-          </div>
+          <div><div className="text-2xl font-bold">{deals.filter(d => d.status === "open").length}</div><div className="text-orange-100 text-xs">Ofertas ativas</div></div>
+          <div><div className="text-2xl font-bold">{deals.length}</div><div className="text-orange-100 text-xs">Publicadas</div></div>
+          <div><div className="text-2xl font-bold">R$ {deals.reduce((s,d) => s + d.quantity * d.unit_price, 0).toFixed(0)}</div><div className="text-orange-100 text-xs">Potencial</div></div>
         </div>
       </div>
 
-      {/* Tabs */}
       <div className="bg-white border-b border-gray-100 sticky top-16 z-30">
         <div className="max-w-5xl mx-auto px-4 flex">
-          {[
-            { id: "active", label: "Ofertas Ativas", icon: "⚡" },
-            { id: "new", label: "Nova Oferta", icon: "➕" },
-            { id: "stock", label: "Estoque", icon: "📦" },
-          ].map((t) => (
-            <button
-              key={t.id}
-              onClick={() => setTab(t.id)}
-              className={`flex items-center gap-2 px-5 py-4 text-sm font-medium border-b-2 transition-colors ${
-                tab === t.id ? "border-brand-orange text-brand-orange" : "border-transparent text-gray-500"
-              }`}
-            >
+          {[{ id: "active", label: "Ofertas Ativas", icon: "⚡" }, { id: "new", label: "Nova Oferta", icon: "➕" }, { id: "stock", label: "Estoque", icon: "📦" }].map(t => (
+            <button key={t.id} onClick={() => setTab(t.id)} className={`flex items-center gap-2 px-5 py-4 text-sm font-medium border-b-2 transition-colors ${tab === t.id ? "border-brand-orange text-brand-orange" : "border-transparent text-gray-500"}`}>
               {t.icon} {t.label}
             </button>
           ))}
@@ -82,36 +103,28 @@ export default function WholesalerDashboard({ profile }: Props) {
         {tab === "active" && (
           <div>
             <h2 className="font-bold text-gray-800 text-lg mb-4">Ofertas no ar</h2>
+            {loading && <div className="text-gray-400 text-sm">Carregando...</div>}
+            {!loading && deals.length === 0 && (
+              <div className="bg-white rounded-2xl border border-gray-100 p-8 text-center">
+                <Zap size={40} className="mx-auto text-brand-orange mb-3" />
+                <p className="text-gray-500">Sem ofertas Salva-Safra ainda</p>
+                <button onClick={() => setTab("new")} className="mt-3 bg-brand-orange text-white px-4 py-2 rounded-xl text-sm font-semibold hover:bg-brand-orange-dark">Criar primeira oferta</button>
+              </div>
+            )}
             <div className="grid gap-4 md:grid-cols-2">
-              {[
-                { emoji: "🥦", name: "Brócolis Ninja", type: "Salva-Safra", price: "R$ 1,80/maço", sold: 65, total: 150, discount: 42 },
-                { emoji: "🥬", name: "Alface Americana", type: "Salva-Safra", price: "R$ 0,90/unid", sold: 80, total: 200, discount: 37 },
-                { emoji: "🫑", name: "Pimentão Mix", type: "Salva-Safra", price: "R$ 4,50/kg", sold: 40, total: 100, discount: 38 },
-                { emoji: "🥕", name: "Cenoura Baby", type: "Coletiva", price: "R$ 2,30/kg", sold: 120, total: 300, discount: 29 },
-              ].map((offer) => (
-                <div key={offer.name} className="bg-white rounded-2xl border border-gray-100 p-5">
+              {deals.map(d => (
+                <div key={d.id} className="bg-white rounded-2xl border border-gray-100 p-5">
                   <div className="flex items-start justify-between mb-3">
                     <div className="flex items-center gap-3">
-                      <span className="text-3xl">{offer.emoji}</span>
+                      <span className="text-3xl">🥦</span>
                       <div>
-                        <div className="font-semibold text-gray-800">{offer.name}</div>
-                        <div className="text-sm text-gray-400">{offer.type} · {offer.price}</div>
+                        <div className="font-semibold text-gray-800">{d.product_name}</div>
+                        <div className="text-sm text-gray-400">{d.quantity} {d.unit} · R$ {d.unit_price.toFixed(2)}/{d.unit}</div>
                       </div>
                     </div>
-                    <span className="bg-brand-orange text-white text-xs font-bold px-2 py-1 rounded-full">
-                      -{offer.discount}%
-                    </span>
+                    <span className="bg-brand-orange text-white text-xs font-bold px-2 py-1 rounded-full">FLASH</span>
                   </div>
-                  <div className="flex justify-between text-xs text-gray-400 mb-1">
-                    <span>Vendido: {offer.sold} / {offer.total}</span>
-                    <span>{Math.round(offer.sold / offer.total * 100)}%</span>
-                  </div>
-                  <div className="h-2 bg-gray-100 rounded-full">
-                    <div
-                      className="h-full bg-brand-orange rounded-full"
-                      style={{ width: `${(offer.sold / offer.total) * 100}%` }}
-                    />
-                  </div>
+                  <div className="text-xs text-gray-400">Duracao: {d.duration_hours}h · {d.status === "open" ? "Ativo" : d.status}</div>
                 </div>
               ))}
             </div>
@@ -123,34 +136,34 @@ export default function WholesalerDashboard({ profile }: Props) {
             <h2 className="font-bold text-gray-800 text-lg mb-6">Criar oferta Salva-Safra</h2>
             <div className="bg-white rounded-2xl border border-gray-100 p-6 space-y-4">
               <div className="bg-orange-50 border border-orange-100 rounded-xl p-3 text-sm text-brand-orange">
-                💡 Salva-Safra é ideal para escoar estoque rapidamente com desconto atrativo
+                💡 Salva-Safra e ideal para escoar estoque rapidamente com desconto atrativo
               </div>
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1">Produto</label>
-                <input type="text" placeholder="Ex: Brócolis Ninja" className="w-full px-4 py-3 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-brand-orange" />
+                <input type="text" value={form.product_name} onChange={e => setForm({ ...form, product_name: e.target.value })} placeholder="Ex: Brocolis Ninja" className="w-full px-4 py-3 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-brand-orange" />
               </div>
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">Estoque disponível</label>
-                  <input type="number" placeholder="150" className="w-full px-4 py-3 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-brand-orange" />
+                  <label className="block text-sm font-medium text-gray-700 mb-1">Estoque disponivel</label>
+                  <input type="number" value={form.quantity} onChange={e => setForm({ ...form, quantity: e.target.value })} placeholder="150" className="w-full px-4 py-3 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-brand-orange" />
                 </div>
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">Preço promocional (R$)</label>
-                  <input type="number" placeholder="1.80" step="0.01" className="w-full px-4 py-3 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-brand-orange" />
+                  <label className="block text-sm font-medium text-gray-700 mb-1">Preco promocional (R$)</label>
+                  <input type="number" step="0.01" value={form.unit_price} onChange={e => setForm({ ...form, unit_price: e.target.value })} placeholder="1.80" className="w-full px-4 py-3 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-brand-orange" />
                 </div>
               </div>
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Duração</label>
-                <select className="w-full px-4 py-3 border border-gray-200 rounded-xl text-sm bg-white focus:outline-none focus:ring-2 focus:ring-brand-orange">
-                  <option>6 horas</option>
-                  <option>12 horas</option>
-                  <option>24 horas</option>
-                  <option>48 horas</option>
+                <label className="block text-sm font-medium text-gray-700 mb-1">Duracao</label>
+                <select value={form.duration_hours} onChange={e => setForm({ ...form, duration_hours: e.target.value })} className="w-full px-4 py-3 border border-gray-200 rounded-xl text-sm bg-white focus:outline-none focus:ring-2 focus:ring-brand-orange">
+                  <option value="6">6 horas</option>
+                  <option value="12">12 horas</option>
+                  <option value="24">24 horas</option>
+                  <option value="48">48 horas</option>
                 </select>
               </div>
-              <button className="w-full bg-brand-orange text-white py-3 rounded-xl font-semibold hover:bg-brand-orange-dark transition-colors flex items-center justify-center gap-2">
-                <Zap size={18} />
-                Publicar Salva-Safra
+              <button onClick={handlePublish} disabled={submitting} className="w-full bg-brand-orange text-white py-3 rounded-xl font-semibold hover:bg-brand-orange-dark transition-colors flex items-center justify-center gap-2 disabled:opacity-50">
+                {submitting ? <div className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" /> : <Zap size={18} />}
+                {submitting ? "Publicando..." : "Publicar Salva-Safra"}
               </button>
             </div>
           </div>
@@ -161,12 +174,15 @@ export default function WholesalerDashboard({ profile }: Props) {
             <h2 className="font-bold text-gray-800 text-lg mb-4">Controle de estoque</h2>
             <div className="bg-white rounded-2xl border border-gray-100 p-6 text-center">
               <Package size={48} className="mx-auto text-brand-orange mb-3" />
-              <p className="text-gray-500">Gestão de estoque em construção</p>
-              <p className="text-sm text-gray-400 mt-1">Em breve você gerenciará seu estoque aqui</p>
+              <p className="text-gray-500">Gestao de estoque em construcao</p>
             </div>
           </div>
         )}
       </div>
+
+      {toast && (
+        <div className="fixed bottom-6 left-1/2 -translate-x-1/2 bg-gray-900 text-white px-5 py-3 rounded-xl text-sm font-medium shadow-lg z-50">{toast}</div>
+      )}
     </div>
   );
 }
