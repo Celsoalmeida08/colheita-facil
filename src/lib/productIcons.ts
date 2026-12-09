@@ -1,71 +1,72 @@
-// Twemoji cartoon-style SVG icons for products
-// CDN: jsDelivr serving jdecked/twemoji
+// Fluent UI Emoji icons (Microsoft open source) - professional cartoon style
 
-const TWEMOJI_BASE = "https://cdn.jsdelivr.net/gh/jdecked/twemoji@15.1.0/assets/svg/";
+const FLUENT_BASE = "https://cdn.jsdelivr.net/gh/microsoft/fluentui-emoji@main/assets/";
 
-// Unicode hex -> product keyword mapping
-const PRODUCT_ICONS: Array<{ keywords: string[]; code: string }> = [
-  { keywords: ["batata doce"], code: "1f360" },
-  { keywords: ["batata"], code: "1f954" },
-  { keywords: ["tomate"], code: "1f345" },
-  { keywords: ["cebola"], code: "1f9c5" },
-  { keywords: ["alho"], code: "1f9c4" },
-  { keywords: ["cenoura"], code: "1f955" },
-  { keywords: ["brocolis", "brócolis"], code: "1f966" },
-  { keywords: ["alface", "folhas"], code: "1f96c" },
-  { keywords: ["pimentao", "pimentão", "pimenta"], code: "1fad1" },
-  { keywords: ["pepino"], code: "1f952" },
-  { keywords: ["berinjela"], code: "1f346" },
-  { keywords: ["milho"], code: "1f33d" },
-  { keywords: ["abacate"], code: "1f951" },
-  { keywords: ["cogumelo"], code: "1f344" },
-  { keywords: ["feijao", "feijão", "feijoes"], code: "1fad8" },
-  { keywords: ["arroz"], code: "1f35a" },
-  { keywords: ["castanha"], code: "1f330" },
-  { keywords: ["amendoim"], code: "1f95c" },
-  { keywords: ["pao", "pão"], code: "1f35e" },
-  { keywords: ["queijo"], code: "1f9c0" },
-  { keywords: ["ovo"], code: "1f95a" },
-  { keywords: ["leite"], code: "1f95b" },
-  { keywords: ["mel"], code: "1f36f" },
-  { keywords: ["maca", "maça", "maçã"], code: "1f34e" },
-  { keywords: ["pera"], code: "1f350" },
-  { keywords: ["banana"], code: "1f34c" },
-  { keywords: ["laranja"], code: "1f34a" },
-  { keywords: ["limao", "limão"], code: "1f34b" },
-  { keywords: ["morango"], code: "1f353" },
-  { keywords: ["uva"], code: "1f347" },
-  { keywords: ["manga"], code: "1f96d" },
-  { keywords: ["abacaxi"], code: "1f34d" },
-  { keywords: ["melancia"], code: "1f349" },
-  { keywords: ["melao", "melão"], code: "1f348" },
-  { keywords: ["kiwi"], code: "1f95d" },
-  { keywords: ["coco"], code: "1f965" },
-  { keywords: ["cereja"], code: "1f352" },
-  { keywords: ["peixe"], code: "1f41f" },
-  { keywords: ["camarao", "camarão"], code: "1f990" },
-  { keywords: ["frango", "galinha"], code: "1f357" },
-  { keywords: ["carne"], code: "1f969" },
+// Mapping: product keyword -> Fluent UI Emoji folder name
+const PRODUCT_MAP: Array<{ keywords: string[]; folder: string }> = [
+  { keywords: ["batata doce"], folder: "Roasted%20sweet%20potato" },
+  { keywords: ["batata"], folder: "Potato" },
+  { keywords: ["tomate"], folder: "Tomato" },
+  { keywords: ["cebola"], folder: "Onion" },
+  { keywords: ["alho"], folder: "Garlic" },
+  { keywords: ["cenoura"], folder: "Carrot" },
+  { keywords: ["brocolis", "brócolis"], folder: "Broccoli" },
+  { keywords: ["alface", "folhas"], folder: "Leafy%20green" },
+  { keywords: ["pimentao", "pimentão", "pimenta"], folder: "Bell%20pepper" },
+  { keywords: ["pepino"], folder: "Cucumber" },
+  { keywords: ["berinjela"], folder: "Eggplant" },
+  { keywords: ["milho"], folder: "Ear%20of%20corn" },
+  { keywords: ["abacate"], folder: "Avocado" },
+  { keywords: ["cogumelo"], folder: "Red%20apple" },
+  { keywords: ["feijao", "feijão", "feijoes"], folder: "Beans" },
+  { keywords: ["arroz"], folder: "Cooked%20rice" },
+  { keywords: ["castanha"], folder: "Chestnut" },
+  { keywords: ["amendoim"], folder: "Peanuts" },
+  { keywords: ["pao", "pão"], folder: "Bread" },
+  { keywords: ["queijo"], folder: "Cheese%20wedge" },
+  { keywords: ["ovo"], folder: "Egg" },
+  { keywords: ["leite"], folder: "Glass%20of%20milk" },
+  { keywords: ["mel"], folder: "Honey%20pot" },
+  { keywords: ["maca", "maça", "maçã"], folder: "Red%20apple" },
+  { keywords: ["pera"], folder: "Pear" },
+  { keywords: ["banana"], folder: "Banana" },
+  { keywords: ["laranja"], folder: "Tangerine" },
+  { keywords: ["limao", "limão"], folder: "Lemon" },
+  { keywords: ["morango"], folder: "Strawberry" },
+  { keywords: ["uva"], folder: "Grapes" },
+  { keywords: ["manga"], folder: "Mango" },
+  { keywords: ["abacaxi"], folder: "Pineapple" },
+  { keywords: ["melancia"], folder: "Watermelon" },
+  { keywords: ["melao", "melão"], folder: "Melon" },
+  { keywords: ["kiwi"], folder: "Kiwi%20fruit" },
+  { keywords: ["coco"], folder: "Coconut" },
+  { keywords: ["cereja"], folder: "Cherries" },
+  { keywords: ["peixe"], folder: "Fish" },
+  { keywords: ["camarao", "camarão"], folder: "Shrimp" },
+  { keywords: ["frango", "galinha"], folder: "Poultry%20leg" },
+  { keywords: ["carne"], folder: "Cut%20of%20meat" },
 ];
 
-// Default fallback - green leaf
-const DEFAULT_CODE = "1f33f";
+const DEFAULT_FOLDER = "Herb";
 
 function normalize(s: string): string {
-  return s.toLowerCase()
-    .normalize("NFD")
-    .replace(/[̀-ͯ]/g, "")
-    .trim();
+  return s.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").trim();
+}
+
+function folderToFile(folder: string): string {
+  // "Bell%20pepper" -> "bell_pepper_flat.svg"
+  const decoded = decodeURIComponent(folder).toLowerCase().replace(/ /g, "_");
+  return decoded + "_flat.svg";
 }
 
 export function getProductIcon(name: string): string {
   const normalized = normalize(name);
-  for (const entry of PRODUCT_ICONS) {
+  for (const entry of PRODUCT_MAP) {
     for (const kw of entry.keywords) {
       if (normalized.includes(normalize(kw))) {
-        return TWEMOJI_BASE + entry.code + ".svg";
+        return FLUENT_BASE + entry.folder + "/Flat/" + folderToFile(entry.folder);
       }
     }
   }
-  return TWEMOJI_BASE + DEFAULT_CODE + ".svg";
+  return FLUENT_BASE + DEFAULT_FOLDER + "/Flat/" + folderToFile(DEFAULT_FOLDER);
 }
