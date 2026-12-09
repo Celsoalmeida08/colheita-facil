@@ -3,6 +3,7 @@
 import { useState, useEffect } from "react";
 import { LogOut, Zap, Package } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
+import { getProductIcon } from "@/lib/productIcons";
 import { useRouter } from "next/navigation";
 import type { Profile } from "@/types";
 
@@ -70,8 +71,7 @@ export default function WholesalerDashboard({ profile }: Props) {
       <header className="bg-white border-b border-gray-100 sticky top-0 z-40">
         <div className="max-w-5xl mx-auto px-4 h-16 flex items-center justify-between">
           <div className="flex items-center gap-3">
-            <span className="text-xl">🌿</span>
-            <span className="font-bold text-brand-green">ColheitaFacil</span>
+            <span className="font-bold text-brand-green">ColheitaFácil</span>
             <span className="text-xs bg-orange-100 text-brand-orange px-2 py-0.5 rounded-full font-medium">Atacadista</span>
           </div>
           <div className="flex items-center gap-3">
@@ -91,9 +91,9 @@ export default function WholesalerDashboard({ profile }: Props) {
 
       <div className="bg-white border-b border-gray-100 sticky top-16 z-30">
         <div className="max-w-5xl mx-auto px-4 flex">
-          {[{ id: "active", label: "Ofertas Ativas", icon: "⚡" }, { id: "new", label: "Nova Oferta", icon: "➕" }, { id: "stock", label: "Estoque", icon: "📦" }].map(t => (
-            <button key={t.id} onClick={() => setTab(t.id)} className={`flex items-center gap-2 px-5 py-4 text-sm font-medium border-b-2 transition-colors ${tab === t.id ? "border-brand-orange text-brand-orange" : "border-transparent text-gray-500"}`}>
-              {t.icon} {t.label}
+          {[{ id: "active", label: "Ofertas Ativas" }, { id: "new", label: "Nova Oferta" }, { id: "stock", label: "Estoque" }].map(t => (
+            <button key={t.id} onClick={() => setTab(t.id)} className={"flex items-center gap-2 px-5 py-4 text-sm font-medium border-b-2 transition-colors " + (tab === t.id ? "border-brand-orange text-brand-orange" : "border-transparent text-gray-500")}>
+              {t.label}
             </button>
           ))}
         </div>
@@ -116,15 +116,17 @@ export default function WholesalerDashboard({ profile }: Props) {
                 <div key={d.id} className="bg-white rounded-2xl border border-gray-100 p-5">
                   <div className="flex items-start justify-between mb-3">
                     <div className="flex items-center gap-3">
-                      <span className="text-3xl">🥦</span>
+                      <div className="w-14 h-14 bg-gradient-to-br from-orange-50 to-brand-bg rounded-lg flex items-center justify-center p-2 shrink-0">
+                        <img src={getProductIcon(d.product_name)} alt={d.product_name} className="max-w-full max-h-full object-contain" />
+                      </div>
                       <div>
                         <div className="font-semibold text-gray-800">{d.product_name}</div>
-                        <div className="text-sm text-gray-400">{d.quantity} {d.unit} · R$ {d.unit_price.toFixed(2)}/{d.unit}</div>
+                        <div className="text-sm text-gray-400">{d.quantity} {d.unit} - R$ {d.unit_price.toFixed(2)}/{d.unit}</div>
                       </div>
                     </div>
                     <span className="bg-brand-orange text-white text-xs font-bold px-2 py-1 rounded-full">FLASH</span>
                   </div>
-                  <div className="text-xs text-gray-400">Duracao: {d.duration_hours}h · {d.status === "open" ? "Ativo" : d.status}</div>
+                  <div className="text-xs text-gray-400">Duração: {d.duration_hours}h - {d.status === "open" ? "Ativo" : d.status}</div>
                 </div>
               ))}
             </div>
@@ -136,24 +138,24 @@ export default function WholesalerDashboard({ profile }: Props) {
             <h2 className="font-bold text-gray-800 text-lg mb-6">Criar oferta Salva-Safra</h2>
             <div className="bg-white rounded-2xl border border-gray-100 p-6 space-y-4">
               <div className="bg-orange-50 border border-orange-100 rounded-xl p-3 text-sm text-brand-orange">
-                💡 Salva-Safra e ideal para escoar estoque rapidamente com desconto atrativo
+                Salva-Safra é ideal para escoar estoque rapidamente com desconto atrativo
               </div>
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1">Produto</label>
-                <input type="text" value={form.product_name} onChange={e => setForm({ ...form, product_name: e.target.value })} placeholder="Ex: Brocolis Ninja" className="w-full px-4 py-3 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-brand-orange" />
+                <input type="text" value={form.product_name} onChange={e => setForm({ ...form, product_name: e.target.value })} placeholder="Ex: Brócolis Ninja" className="w-full px-4 py-3 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-brand-orange" />
               </div>
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">Estoque disponivel</label>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">Estoque disponível</label>
                   <input type="number" value={form.quantity} onChange={e => setForm({ ...form, quantity: e.target.value })} placeholder="150" className="w-full px-4 py-3 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-brand-orange" />
                 </div>
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">Preco promocional (R$)</label>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">Preço promocional (R$)</label>
                   <input type="number" step="0.01" value={form.unit_price} onChange={e => setForm({ ...form, unit_price: e.target.value })} placeholder="1.80" className="w-full px-4 py-3 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-brand-orange" />
                 </div>
               </div>
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Duracao</label>
+                <label className="block text-sm font-medium text-gray-700 mb-1">Duração</label>
                 <select value={form.duration_hours} onChange={e => setForm({ ...form, duration_hours: e.target.value })} className="w-full px-4 py-3 border border-gray-200 rounded-xl text-sm bg-white focus:outline-none focus:ring-2 focus:ring-brand-orange">
                   <option value="6">6 horas</option>
                   <option value="12">12 horas</option>
@@ -174,7 +176,7 @@ export default function WholesalerDashboard({ profile }: Props) {
             <h2 className="font-bold text-gray-800 text-lg mb-4">Controle de estoque</h2>
             <div className="bg-white rounded-2xl border border-gray-100 p-6 text-center">
               <Package size={48} className="mx-auto text-brand-orange mb-3" />
-              <p className="text-gray-500">Gestao de estoque em construcao</p>
+              <p className="text-gray-500">Gestão de estoque em construção</p>
             </div>
           </div>
         )}
