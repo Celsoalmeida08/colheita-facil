@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { LogOut, PlusCircle, BarChart2, Package } from "lucide-react";
+import { LogOut, PlusCircle, BarChart2, Package, Pencil, Trash2 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { getProductIcon } from "@/lib/productIcons";
 import { useRouter } from "next/navigation";
@@ -9,17 +9,7 @@ import type { Profile } from "@/types";
 
 interface Props { profile: Profile }
 
-type Deal = {
-  id: string;
-  product_name: string;
-  quantity: number;
-  unit: string;
-  unit_price: number;
-  deal_type: string;
-  pickup_hub: string;
-  status: string;
-  created_at: string;
-};
+type Deal = { id: string; product_name: string; quantity: number; unit: string; unit_price: number; deal_type: string; pickup_hub: string; status: string; created_at: string };
 
 export default function ProducerDashboard({ profile }: Props) {
   const router = useRouter();
@@ -28,6 +18,7 @@ export default function ProducerDashboard({ profile }: Props) {
   const [loading, setLoading] = useState(true);
   const [toast, setToast] = useState("");
   const [submitting, setSubmitting] = useState(false);
+  const [editingId, setEditingId] = useState<string | null>(null);
   const [form, setForm] = useState({
     product_name: "", quantity: "", unit_price: "",
     deal_type: "collective_group", pickup_hub: "Hub Centro-SP",
@@ -54,26 +45,61 @@ export default function ProducerDashboard({ profile }: Props) {
     router.refresh();
   };
 
+  const resetForm = () => {
+    setEditingId(null);
+    setForm({ product_name: "", quantity: "", unit_price: "", deal_type: "collective_group", pickup_hub: "Hub Centro-SP" });
+  };
+
+  const startEdit = (deal: Deal) => {
+    setEditingId(deal.id);
+    setForm({
+      product_name: deal.product_name,
+      quantity: String(deal.quantity),
+      unit_price: String(deal.unit_price),
+      deal_type: deal.deal_type,
+      pickup_hub: deal.pickup_hub,
+    });
+    setTab("new");
+  };
+
+  const handleDelete = async (deal: Deal) => {
+    if (!confirm("Excluir a oferta \"" + deal.product_name + "\"?")) return;
+    const supabase = createClient();
+    const { error } = await supabase.from("published_deals").delete().eq("id", deal.id);
+    if (error) { showToast("Erro ao excluir: " + error.message); return; }
+    showToast("Oferta excluída");
+    void loadDeals();
+  };
+
   const handlePublish = async () => {
     if (!form.product_name || !form.quantity || !form.unit_price) { showToast("Preencha todos os campos"); return; }
     setSubmitting(true);
     const supabase = createClient();
     const { data: { user } } = await supabase.auth.getUser();
     if (!user) { setSubmitting(false); return; }
-    const { error } = await supabase.from("published_deals").insert({
-      creator_id: user.id,
-      creator_role: "producer",
+    
+    const payload = {
       product_name: form.product_name,
       quantity: Number(form.quantity),
       unit: "kg",
       unit_price: Number(form.unit_price),
       deal_type: form.deal_type,
       pickup_hub: form.pickup_hub,
-    });
+    };
+    
+    let error;
+    if (editingId) {
+      const res = await supabase.from("published_deals").update(payload).eq("id", editingId);
+      error = res.error;
+    } else {
+      const res = await supabase.from("published_deals").insert({ ...payload, creator_id: user.id, creator_role: "producer" });
+      error = res.error;
+    }
+    
     setSubmitting(false);
     if (error) { showToast("Erro: " + error.message); return; }
-    setForm({ product_name: "", quantity: "", unit_price: "", deal_type: "collective_group", pickup_hub: "Hub Centro-SP" });
-    showToast("Oferta publicada com sucesso!");
+    showToast(editingId ? "Oferta atualizada!" : "Oferta publicada com sucesso!");
+    resetForm();
     setTab("offers");
     void loadDeals();
   };
@@ -113,10 +139,10 @@ export default function ProducerDashboard({ profile }: Props) {
         <div className="max-w-5xl mx-auto px-4 flex">
           {[
             { id: "offers", label: "Minhas Ofertas" },
-            { id: "new", label: "Nova Oferta" },
+            { id: "new", label: editingId ? "Editar Oferta" : "Nova Oferta" },
             { id: "sales", label: "Vendas" },
           ].map(t => (
-            <button key={t.id} onClick={() => setTab(t.id)}
+            <button key={t.id} onClick={() => { if (t.id !== "new") resetForm(); setTab(t.id); }}
               className={"flex items-center gap-2 px-5 py-4 text-sm font-medium border-b-2 transition-colors " + (tab === t.id ? "border-brand-green text-brand-green" : "border-transparent text-gray-500")}>
               {t.label}
             </button>
@@ -133,7 +159,7 @@ export default function ProducerDashboard({ profile }: Props) {
               <div className="bg-white rounded-2xl border border-gray-100 p-8 text-center">
                 <Package size={40} className="mx-auto text-gray-300 mb-3" />
                 <p className="text-gray-500">Você ainda não publicou ofertas</p>
-                <button onClick={() => setTab("new")} className="mt-3 bg-brand-green text-white px-4 py-2 rounded-xl text-sm font-semibold hover:bg-brand-green-dark">
+                <button onClick={() => { resetForm(); setTab("new"); }} className="mt-3 bg-brand-green text-white px-4 py-2 rounded-xl text-sm font-semibold hover:bg-brand-green-dark">
                   Publicar primeira oferta
                 </button>
               </div>
@@ -144,14 +170,24 @@ export default function ProducerDashboard({ profile }: Props) {
                   <div className="w-16 h-16 bg-gradient-to-br from-green-50 to-brand-bg rounded-lg flex items-center justify-center p-2 shrink-0">
                     <img src={getProductIcon(d.product_name)} alt={d.product_name} className="max-w-full max-h-full object-contain" />
                   </div>
-                  <div className="flex-1">
-                    <div className="font-semibold text-gray-800">{d.product_name}</div>
+                  <div className="flex-1 min-w-0">
+                    <div className="font-semibold text-gray-800 truncate">{d.product_name}</div>
                     <div className="text-sm text-gray-400">{d.quantity} {d.unit} - R$ {d.unit_price.toFixed(2)}/{d.unit}</div>
-                    <div className="text-xs text-brand-green mt-0.5">{dealTypeLabel(d.deal_type)} - {d.pickup_hub}</div>
+                    <div className="text-xs text-brand-green mt-0.5 truncate">{dealTypeLabel(d.deal_type)} - {d.pickup_hub}</div>
                   </div>
-                  <span className={"text-xs px-2 py-1 rounded-full font-medium " + (d.status === "open" ? "bg-green-100 text-brand-green" : "bg-gray-100 text-gray-500")}>
-                    {d.status === "open" ? "Ativo" : d.status}
-                  </span>
+                  <div className="flex flex-col items-end gap-2 shrink-0">
+                    <span className={"text-xs px-2 py-1 rounded-full font-medium " + (d.status === "open" ? "bg-green-100 text-brand-green" : "bg-gray-100 text-gray-500")}>
+                      {d.status === "open" ? "Ativo" : d.status}
+                    </span>
+                    <div className="flex gap-1">
+                      <button onClick={() => startEdit(d)} title="Editar" className="p-1.5 bg-blue-50 text-blue-600 rounded-lg hover:bg-blue-100 transition-colors">
+                        <Pencil size={14} />
+                      </button>
+                      <button onClick={() => handleDelete(d)} title="Excluir" className="p-1.5 bg-red-50 text-red-500 rounded-lg hover:bg-red-100 transition-colors">
+                        <Trash2 size={14} />
+                      </button>
+                    </div>
+                  </div>
                 </div>
               ))}
             </div>
@@ -160,7 +196,10 @@ export default function ProducerDashboard({ profile }: Props) {
 
         {tab === "new" && (
           <div className="max-w-lg">
-            <h2 className="font-bold text-gray-800 text-lg mb-6">Publicar nova oferta</h2>
+            <div className="flex items-center justify-between mb-6">
+              <h2 className="font-bold text-gray-800 text-lg">{editingId ? "Editar oferta" : "Publicar nova oferta"}</h2>
+              {editingId && <button onClick={() => { resetForm(); setTab("offers"); }} className="text-sm text-gray-500 hover:text-gray-700">Cancelar</button>}
+            </div>
             <div className="bg-white rounded-2xl border border-gray-100 p-6 space-y-4">
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1">Produto</label>
@@ -195,7 +234,7 @@ export default function ProducerDashboard({ profile }: Props) {
               </div>
               <button onClick={handlePublish} disabled={submitting} className="w-full bg-brand-green text-white py-3 rounded-xl font-semibold hover:bg-brand-green-dark transition-colors flex items-center justify-center gap-2 disabled:opacity-50">
                 {submitting ? <div className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" /> : <PlusCircle size={18} />}
-                {submitting ? "Publicando..." : "Publicar oferta"}
+                {submitting ? (editingId ? "Atualizando..." : "Publicando...") : (editingId ? "Salvar alterações" : "Publicar oferta")}
               </button>
             </div>
           </div>
