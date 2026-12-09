@@ -3,6 +3,7 @@
 import { useState, useEffect } from "react";
 import { ShoppingCart, LogOut, MapPin, Bell, ChevronDown, Plus, Minus, X } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
+import { getProductIcon } from "@/lib/productIcons";
 import { useRouter } from "next/navigation";
 import type { Profile } from "@/types";
 
@@ -10,40 +11,22 @@ interface Props {
   profile: Profile;
 }
 
-// Real product images from Unsplash
-const PRODUCT_IMAGES: Record<string, string> = {
-  batata: "https://images.unsplash.com/photo-1518977676601-b53f82aba655?w=400&h=400&fit=crop",
-  tomate: "https://images.unsplash.com/photo-1546470427-f5c3f5f14c74?w=400&h=400&fit=crop",
-  cebola: "https://images.unsplash.com/photo-1587049352846-4a222e784d38?w=400&h=400&fit=crop",
-  brocolis: "https://images.unsplash.com/photo-1459411552884-841db9b3cc2a?w=400&h=400&fit=crop",
-  alface: "https://images.unsplash.com/photo-1622206151226-18ca2c9ab4a1?w=400&h=400&fit=crop",
-  pimentao: "https://images.unsplash.com/photo-1563565375-f3fdfdbefa83?w=400&h=400&fit=crop",
-  cenoura: "https://images.unsplash.com/photo-1598170845058-32b9d6a5da37?w=400&h=400&fit=crop",
-  default: "https://images.unsplash.com/photo-1542838132-92c53300491e?w=400&h=400&fit=crop",
-};
-
-const getImage = (name: string) => {
-  const n = name.toLowerCase();
-  if (n.includes("batata")) return PRODUCT_IMAGES.batata;
-  if (n.includes("tomate")) return PRODUCT_IMAGES.tomate;
-  if (n.includes("cebola")) return PRODUCT_IMAGES.cebola;
-  if (n.includes("brócolis") || n.includes("brocolis")) return PRODUCT_IMAGES.brocolis;
-  if (n.includes("alface")) return PRODUCT_IMAGES.alface;
-  if (n.includes("piment")) return PRODUCT_IMAGES.pimentao;
-  if (n.includes("cenoura")) return PRODUCT_IMAGES.cenoura;
-  return PRODUCT_IMAGES.default;
-};
-
 const MOCK_DEALS = [
   { id: "1", name: "Batata Asterix Premium", unit: "kg", price: 1.89, original: 3.20, discount: 41, progress: 92, participants: 14, min: 500, current: 460, hub: "Hub Centro-SP", expires: new Date(Date.now() + 4 * 3600000 + 23 * 60000) },
   { id: "2", name: "Tomate Italiano Nobre", unit: "kg", price: 3.40, original: 5.80, discount: 41, progress: 58, participants: 8, min: 300, current: 174, hub: "Hub Leste-SP", expires: new Date(Date.now() + 7 * 3600000 + 45 * 60000) },
   { id: "3", name: "Cebola Pera Nacional", unit: "kg", price: 2.10, original: 3.50, discount: 40, progress: 28, participants: 4, min: 400, current: 112, hub: "Hub Norte-SP", expires: new Date(Date.now() + 10 * 3600000) },
+  { id: "4", name: "Cenoura Baby", unit: "kg", price: 2.30, original: 3.80, discount: 39, progress: 65, participants: 11, min: 200, current: 130, hub: "Hub Centro-SP", expires: new Date(Date.now() + 5 * 3600000) },
+  { id: "5", name: "Abacate Hass", unit: "kg", price: 4.20, original: 6.90, discount: 39, progress: 42, participants: 7, min: 150, current: 63, hub: "Hub Sul-SP", expires: new Date(Date.now() + 6 * 3600000) },
+  { id: "6", name: "Arroz Branco T1", unit: "kg", price: 4.85, original: 7.20, discount: 33, progress: 78, participants: 19, min: 1000, current: 780, hub: "Hub Centro-SP", expires: new Date(Date.now() + 8 * 3600000) },
 ];
 
 const MOCK_FLASH = [
   { id: "f1", name: "Brócolis Ninja Especial", unit: "maço", price: 1.80, original: 3.10, discount: 42, stock: 85, expires: new Date(Date.now() + 2 * 3600000 + 15 * 60000) },
   { id: "f2", name: "Alface Americana Premium", unit: "unid", price: 0.90, original: 1.44, discount: 37, stock: 120, expires: new Date(Date.now() + 3600000 + 30 * 60000) },
   { id: "f3", name: "Pimentão Mix Colorido", unit: "kg", price: 4.50, original: 7.20, discount: 38, stock: 60, expires: new Date(Date.now() + 4 * 3600000) },
+  { id: "f4", name: "Banana Prata Madura", unit: "kg", price: 2.10, original: 3.80, discount: 45, stock: 95, expires: new Date(Date.now() + 2 * 3600000 + 40 * 60000) },
+  { id: "f5", name: "Limão Taiti", unit: "kg", price: 1.80, original: 3.20, discount: 44, stock: 70, expires: new Date(Date.now() + 5 * 3600000) },
+  { id: "f6", name: "Feijão Carioca", unit: "kg", price: 5.40, original: 8.20, discount: 34, stock: 200, expires: new Date(Date.now() + 10 * 3600000) },
 ];
 
 const MOCK_ORDERS = [
@@ -59,6 +42,16 @@ function formatTimer(expires: Date) {
   const m = Math.floor((diff % 3600000) / 60000);
   const s = Math.floor((diff % 60000) / 1000);
   return String(h).padStart(2, "0") + ":" + String(m).padStart(2, "0") + ":" + String(s).padStart(2, "0");
+}
+
+function ProductIcon({ name, size = "lg" }: { name: string; size?: "lg" | "md" | "sm" }) {
+  const dims = size === "lg" ? "w-full h-40" : size === "md" ? "w-16 h-16" : "w-14 h-14";
+  const padding = size === "lg" ? "p-8" : "p-2";
+  return (
+    <div className={dims + " bg-gradient-to-br from-green-50 to-brand-bg flex items-center justify-center " + padding + " rounded-lg"}>
+      <img src={getProductIcon(name)} alt={name} className="max-w-full max-h-full object-contain" />
+    </div>
+  );
 }
 
 export default function RestaurantDashboard({ profile }: Props) {
@@ -107,7 +100,7 @@ export default function RestaurantDashboard({ profile }: Props) {
     setSubmitting(true);
     const supabase = createClient();
     const { data: { user } } = await supabase.auth.getUser();
-    if (!user) { showToast("Faça login novamente para finalizar"); setSubmitting(false); return; }
+    if (!user) { showToast("Faça login novamente"); setSubmitting(false); return; }
     const { error } = await supabase.from("demo_orders").insert({
       buyer_id: user.id,
       items: cart.map((c) => ({ id: c.id, name: c.name, qty: c.qty, price: c.price })),
@@ -115,10 +108,10 @@ export default function RestaurantDashboard({ profile }: Props) {
       total_items: cartCount,
     });
     setSubmitting(false);
-    if (error) { showToast("Erro ao finalizar: " + error.message); return; }
+    if (error) { showToast("Erro: " + error.message); return; }
     setCart([]);
     setCartOpen(false);
-    showToast("Pedido confirmado! Em breve você recebe detalhes no WhatsApp");
+    showToast("Pedido confirmado! Em breve detalhes no WhatsApp");
   };
 
   const handleFlashBuy = async (item: { id: string; name: string; price: number }) => {
@@ -214,7 +207,7 @@ export default function RestaurantDashboard({ profile }: Props) {
             <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
               {MOCK_DEALS.map((deal) => (
                 <div key={deal.id} className="bg-white rounded-2xl border border-gray-100 shadow-sm overflow-hidden">
-                  <img src={getImage(deal.name)} alt={deal.name} className="w-full h-40 object-cover" />
+                  <ProductIcon name={deal.name} size="lg" />
                   <div className="p-5">
                     <div className="flex items-start justify-between mb-3">
                       <h3 className="font-bold text-gray-800 pr-2">{deal.name}</h3>
@@ -267,7 +260,7 @@ export default function RestaurantDashboard({ profile }: Props) {
               {MOCK_FLASH.map((item) => (
                 <div key={item.id} className="bg-white rounded-2xl border border-gray-100 shadow-sm overflow-hidden">
                   <div className="relative">
-                    <img src={getImage(item.name)} alt={item.name} className="w-full h-40 object-cover" />
+                    <ProductIcon name={item.name} size="lg" />
                     <span className="absolute top-3 right-3 bg-brand-orange text-white text-xs font-bold px-2 py-1 rounded-full animate-pulse">FLASH -{item.discount}%</span>
                   </div>
                   <div className="p-5">
@@ -282,7 +275,7 @@ export default function RestaurantDashboard({ profile }: Props) {
                       <span>{item.stock} disponíveis</span>
                     </div>
                     <div className="h-1.5 bg-gray-100 rounded-full mb-4">
-                      <div className="h-full bg-brand-orange rounded-full" style={{ width: (item.stock / 150) * 100 + "%" }} />
+                      <div className="h-full bg-brand-orange rounded-full" style={{ width: (item.stock / 200) * 100 + "%" }} />
                     </div>
                     <button onClick={() => handleFlashBuy({ id: item.id, name: item.name, price: item.price })} disabled={submitting} className="w-full bg-brand-orange text-white py-2.5 rounded-xl font-semibold text-sm hover:bg-brand-orange-dark transition-colors disabled:opacity-50">
                       {submitting ? "Comprando..." : "Comprar agora"}
@@ -300,7 +293,7 @@ export default function RestaurantDashboard({ profile }: Props) {
             <div className="space-y-3">
               {MOCK_ORDERS.map((order) => (
                 <div key={order.id} className="bg-white rounded-2xl border border-gray-100 p-5 flex items-center gap-4">
-                  <img src={getImage(order.product)} alt={order.product} className="w-16 h-16 rounded-lg object-cover" />
+                  <ProductIcon name={order.product} size="md" />
                   <div className="flex-1">
                     <div className="font-semibold text-gray-800">{order.product}</div>
                     <div className="text-sm text-gray-400">{order.qty} - {order.date}</div>
@@ -326,9 +319,10 @@ export default function RestaurantDashboard({ profile }: Props) {
                 { id: "r1", name: "Batata Asterix", qty: "50kg", price: 94.50, freq: "Comprado 3x" },
                 { id: "r2", name: "Tomate Italiano", qty: "30kg", price: 102.00, freq: "Comprado 2x" },
                 { id: "r3", name: "Cebola Pera", qty: "40kg", price: 84.00, freq: "Comprado 2x" },
+                { id: "r4", name: "Cenoura", qty: "20kg", price: 46.00, freq: "Comprado 2x" },
               ].map((item) => (
                 <div key={item.id} className="bg-white rounded-2xl border border-gray-100 p-5 flex items-center gap-3">
-                  <img src={getImage(item.name)} alt={item.name} className="w-16 h-16 rounded-lg object-cover" />
+                  <ProductIcon name={item.name} size="md" />
                   <div className="flex-1">
                     <div className="font-semibold text-gray-800">{item.name}</div>
                     <div className="text-sm text-gray-400">{item.qty} - {item.freq}</div>
@@ -365,7 +359,7 @@ export default function RestaurantDashboard({ profile }: Props) {
               ) : (
                 cart.map((item) => (
                   <div key={item.id} className="flex items-center gap-3 bg-brand-bg rounded-xl p-3">
-                    <img src={getImage(item.name)} alt={item.name} className="w-14 h-14 rounded-lg object-cover" />
+                    <ProductIcon name={item.name} size="sm" />
                     <div className="flex-1">
                       <div className="text-sm font-semibold text-gray-800">{item.name}</div>
                       <div className="text-xs text-gray-400">R$ {item.price.toFixed(2)}/kg</div>
